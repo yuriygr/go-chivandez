@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "go build -tags bot -o .bin/bot ./cmd/bot",
+      "options": {
+        "env": {
+          "GOOS": "linux",
+          "GOARCH": "386"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

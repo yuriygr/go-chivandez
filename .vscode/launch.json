@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch",
+      "type": "go",
+      "request": "launch",
+      "buildFlags": "-tags bot",
+      "mode": "debug",
+      "program": "${workspaceRoot}/cmd/bot/main.go",
+      "env": {
+        "GORKI_PATH": "${workspaceFolder}/",
+        "instance": "4479c253-9797-4308-bb69-18858d7b986a"
+      },
+      "args": []
+    }
+  ]
+}

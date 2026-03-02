@@ -1,0 +1,33 @@
+{
+    "window.title": "${activeEditorShort}${separator}chivandez${separator}${folderName}",
+    "go.lintOnSave": "package",
+    "go.vetOnSave": "package",
+    "go.buildFlags": [],
+    "go.lintFlags": [],
+    "go.vetFlags": [],
+    "go.useLanguageServer": true,
+    "go.formatTool": "default",
+    "editor.fontFamily": "Fira Code",
+    "editor.fontLigatures": false,
+    "editor.fontWeight": "500",
+    "editor.fontSize": 12,
+    "editor.tabSize": 2,
+    "editor.rulers": [120],
+    "git.enabled": true,
+    "git.autofetch": false,
+    "material-icon-theme.folders.associations": {
+      ".bin": "base",
+      ".vscode": "vscode",
+      "configs": "config",
+      "logs": "log",
+      "cmd": "project",
+      "internal": "core",
+      
+      "middleware": "middleware",
+      "models": "windows",
+      "infrastructure": "layout",
+      "repository": "database",
+      "resources": "components"
+    },
+    "material-icon-theme.saturation": 0.9
+  }
