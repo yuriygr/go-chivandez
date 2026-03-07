@@ -160,7 +160,7 @@ func NewChatbot(instance string, infr *infrastructure.Container, repository *rep
 	})
 
 	bot.irc.OnSelfJoinMessage(func(message twitch.UserJoinMessage) {
-		bot.logger.Debug("self joined", zap.Any("message", message.Raw))
+		bot.logger.Info("self joined", zap.Any("message", message.Raw))
 	})
 
 	bot.irc.OnUserJoinMessage(bot.OnJoinEvent)
@@ -199,6 +199,7 @@ func (b *Chatbot) GetStream(channel string) []helix.Stream {
 
 // Reply - Обертка над IRC функциями Reply, но с добавлением запоминания что сказал
 func (b *Chatbot) Reply(ctx context.Context, msg twitch.PrivateMessage, text string) {
+	fmt.Println(text)
 	b.RememberWhatUserSay(ctx, b.Credentials.UserName, text, openai.ChatMessageRoleAssistant)
 	b.irc.Reply(msg.Channel, msg.ID, text)
 }

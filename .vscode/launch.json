@@ -10,7 +10,7 @@
       "program": "${workspaceRoot}/cmd/bot/main.go",
       "env": {
         "GORKI_PATH": "${workspaceFolder}/",
-        "instance": "4479c253-9797-4308-bb69-18858d7b986a"
+        "instance": "e511b6a7-adfa-5608-a3fa-ef1f10b6e65a"
       },
       "args": []
     }

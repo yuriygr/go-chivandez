@@ -24,7 +24,7 @@ import (
 func registerEvents(myBot *chatbot.Chatbot) {
 	// Отслеживаем каждое сообщение
 	myBot.MessagesEvent(func(msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 
 		// Запоминаем что говорит пользователь
@@ -33,7 +33,7 @@ func registerEvents(myBot *chatbot.Chatbot) {
 
 	// Когда человек упоминает бота
 	myBot.MentionEvent(func(msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 
 		messages, err := myBot.ShortMemory.GetAll(ctx)
@@ -62,7 +62,7 @@ func registerEvents(myBot *chatbot.Chatbot) {
 
 	// Триггеры
 	myBot.TriggerEvent(func(msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 
 		messages, err := myBot.ShortMemory.GetAll(ctx)
@@ -109,7 +109,7 @@ func registerCommands(myBot *chatbot.Chatbot) {
 
 	// Команда переклички
 	myBot.AddGlobalCommand([]string{"перекличка"}, func(cmd chatbot.Command, msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
 		defer cancel()
 
 		myBot.Reply(ctx, msg, "Я не бот")
@@ -121,11 +121,17 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	// infr
-	infr := infrastructure.NewContainer()
+	// Начинка
+	infr, err := infrastructure.NewContainer()
+	if err != nil {
+		panic(err)
+		return
+	}
+	defer infr.Close()
+
 	repository := repository.NewRepository(infr.Storage)
 
-	// Собираем бота
+	// Собираем Чатбота
 	myBot := chatbot.NewChatbot(os.Getenv("instance"), infr, repository)
 
 	registerEvents(myBot)
