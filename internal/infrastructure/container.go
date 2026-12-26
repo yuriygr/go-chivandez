@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/go-redis/redis/v8"
 	"github.com/jmoiron/sqlx"
-	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
 
@@ -14,11 +14,13 @@ import (
 // Знаю, знаю. Но не я такой, жизнь такая.
 type Container struct {
 	Config *Config
+	Redis  redis.UniversalClient
 
-	Client  *Client
-	Storage *sqlx.DB
-	Redis   *redis.Client
+	Cache   *Cache
 	Logger  *zap.Logger
+	Storage *sqlx.DB
+
+	loggerCleanup func()
 }
 
 // NewContainer - Собираем зависимости
@@ -28,15 +30,39 @@ func NewContainer() (*Container, error) {
 		return nil, errors.New("GORKI_PATH environment variable is not set")
 	}
 
-	c := Container{}
+	// 0
+	cfg, err := NewConfig(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
 
-	c.Config, _ = NewConfig(configPath)
-	c.Client = NewClient(c.Config)
-	c.Storage, _ = NewStorage(c.Config, c.Logger)
-	c.Redis = NewRedis(&c.Config.Redis)
-	c.Logger, _ = NewLogger(c.Config)
+	// 1
+	logger, loggerCleanup, err := NewLogger(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("logger: %w", err)
+	}
 
-	return &c, nil
+	// 2
+	redis, err := NewRedis(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("redis: %w", err)
+	}
+
+	// 3
+	storage, err := NewStorage(cfg, logger)
+	if err != nil {
+		return nil, fmt.Errorf("storage: %w", err)
+	}
+
+	return &Container{
+		Config:  cfg,
+		Redis:   redis,
+		Logger:  logger,
+		Cache:   NewCache(redis),
+		Storage: storage,
+
+		loggerCleanup: loggerCleanup,
+	}, nil
 }
 
 // Close releases all resources held by the container.
@@ -54,12 +80,22 @@ func (c *Container) Close() error {
 		}
 	}
 
+	if c.Redis != nil {
+		if err := c.Redis.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("redis: %w", err))
+		}
+	}
+
 	// Flush any buffered log entries before the process exits.
 	// Sync may return a benign error on some outputs (e.g. /dev/stderr),
 	// so we only append real failures.
 	if c.Logger != nil {
 		if err := c.Logger.Sync(); err != nil && !isNopSyncError(err) {
 			errs = append(errs, fmt.Errorf("logger sync: %w", err))
+		}
+		// Закрываем файл и LokiWriter (flush буфера + остановка горутины)
+		if c.loggerCleanup != nil {
+			c.loggerCleanup()
 		}
 	}
 

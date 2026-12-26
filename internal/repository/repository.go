@@ -21,7 +21,6 @@ func (r *Repository) GetBotSettings(instance string) (settings models.BotSetting
 	if err != nil {
 		return
 	}
-
 	defer nstmt.Close()
 
 	if err = nstmt.Get(&settings, instance); err != nil {
@@ -37,7 +36,6 @@ func (r *Repository) GetBotCredentials(instance string) (credentials models.BotC
 	if err != nil {
 		return
 	}
-
 	defer nstmt.Close()
 
 	if err = nstmt.Get(&credentials, instance); err != nil {
@@ -53,7 +51,6 @@ func (r *Repository) GetBotPlatform(instance string) (platform models.Platform, 
 	if err != nil {
 		return
 	}
-
 	defer nstmt.Close()
 
 	if err = nstmt.Get(&platform, instance); err != nil {
@@ -69,7 +66,6 @@ func (r *Repository) GetBotCharacter(instance string) (character models.BotChara
 	if err != nil {
 		return
 	}
-
 	defer nstmt.Close()
 
 	if err = nstmt.Get(&character, instance); err != nil {

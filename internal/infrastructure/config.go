@@ -49,33 +49,16 @@ type Config struct {
 	mu sync.RWMutex
 
 	Application struct {
+		Name   string
 		Status string
 		Path   string
 	}
 
-	Storage struct {
-		Driver       string
-		DSN          string
-		MaxOpenConns int
-	}
+	Logger  ConfigLogger
+	Redis   ConfigRedis
+	Storage ConfigStorage
 
 	SystemPrompt string
-
-	Redis  ConfigRedis
-	Logger ConfigLogger
-}
-
-// ConfigRedis -
-type ConfigRedis struct {
-	Enabled          bool
-	Host, Port, Pass string
-	Network          string
-	Size             int
-}
-
-// ConfigLogger -
-type ConfigLogger struct {
-	File string
 }
 
 type CommandPrefix string

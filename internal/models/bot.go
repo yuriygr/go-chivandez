@@ -12,10 +12,10 @@ type BotSettings struct {
 	UUID    string `db:"bs.uuid"`
 	Channel string `db:"bs.channel"`
 
-	SystemRole   string    `db:"bs.system_role"`
-	ContextSize  int       `db:"bs.context_size"`
-	IgnoredUsers JsonSlice `db:"bs.ignored_users"`
-	Triggers     JsonSlice `db:"bs.triggers"`
+	ContextSize   int       `db:"bs.context_size"`
+	IgnoredUsers  JsonSlice `db:"bs.ignored_users"`
+	Triggers      JsonSlice `db:"bs.triggers"`
+	TriggerChance float64   `db:"bs.trigger_chance"`
 
 	IsActive        bool `db:"bs.is_active"`
 	EnabledMentions bool `db:"bs.enabled_mentions"`
@@ -47,8 +47,8 @@ type SystemPromptProps struct {
 	StreamGame       string
 
 	BotUsername     string
-	SystemRole      string
 	CharacterPrompt string
 	MaxLength       int
 	Now             string
+	ReplyTo         string
 }

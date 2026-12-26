@@ -17,7 +17,7 @@ import (
 
 var statusCodeRe = regexp.MustCompile(`status code:\s*(\d{3})`)
 
-// BuildSystemPrompt -
+// BuildSystemPrompt - заполняет SystemPrompt данными из структуры
 func (b *Chatbot) BuildSystemPrompt(data models.SystemPromptProps) (string, error) {
 	t := template.New("system")
 
@@ -34,8 +34,11 @@ func (b *Chatbot) BuildSystemPrompt(data models.SystemPromptProps) (string, erro
 	return buf.String(), nil
 }
 
-// GenerateMessage - Генерирует сообщение
-func (b *Chatbot) GenerateMessage(ctx context.Context, messages []models.ChatMessage) (string, error) {
+// GenerateMessage - Генерирует сообщение.
+// messages — актуальная история чата, trigger — сообщение на которое отвечаем.
+// trigger передаётся отдельно и указывается в системном промпте через ReplyTo,
+// чтобы модель точно знала на что отвечать и не было дублирования в истории.
+func (b *Chatbot) GenerateMessage(ctx context.Context, messages []models.ChatMessage, trigger models.ChatMessage) (string, error) {
 	var stream_status string
 	var stream_game string
 
@@ -52,7 +55,7 @@ func (b *Chatbot) GenerateMessage(ctx context.Context, messages []models.ChatMes
 	for _, msg := range messages {
 		historyPrompt = append(historyPrompt, openai.ChatCompletionMessage{
 			Role:    msg.Role,
-			Content: fmt.Sprintf("@%s: %s", msg.Username, msg.Message),
+			Content: fmt.Sprintf("[%s] @%s: %s", msg.Time, msg.Username, msg.Message),
 		})
 	}
 
@@ -63,10 +66,12 @@ func (b *Chatbot) GenerateMessage(ctx context.Context, messages []models.ChatMes
 		StreamGame:       stream_game,
 
 		BotUsername:     b.Credentials.UserName,
-		SystemRole:      b.Settings.SystemRole,
 		CharacterPrompt: b.Character.Prompt,
-		MaxLength:       340,
-		Now:             time.Now().Format(time.RFC3339),
+		MaxLength:       360,
+		Now:             time.Now().UTC().Format(time.RFC3339),
+
+		// Точно указываем на что мы отвечаем
+		ReplyTo: fmt.Sprintf("[%s] @%s: %s", trigger.Time, trigger.Username, trigger.Message),
 	})
 	if err != nil {
 		b.logger.Error("cannot build system prompt", zap.Error(err))
@@ -104,7 +109,10 @@ func (b *Chatbot) GenerateMessage(ctx context.Context, messages []models.ChatMes
 
 	b.logger.Debug("generated message",
 		zap.String("content", resp.Choices[0].Message.Content),
-		zap.Int("choices_count", len(resp.Choices)),
+		zap.String("finish_reason", string(resp.Choices[0].FinishReason)),
+		zap.Int("prompt_tokens", resp.Usage.PromptTokens),
+		zap.Int("completion_tokens", resp.Usage.CompletionTokens),
+		zap.Int("total_tokens", resp.Usage.TotalTokens),
 	)
 
 	return strings.TrimPrefix(resp.Choices[0].Message.Content, fmt.Sprintf("@%s: ", b.Credentials.UserName)), nil

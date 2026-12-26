@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/gempir/go-twitch-irc/v4"
 	"github.com/nicklaw5/helix"
@@ -38,6 +39,9 @@ type Chatbot struct {
 
 	// Память бота
 	ShortMemory *utils.ChatMemory
+
+	// Очередь генерации — обрабатывает меншены и триггеры строго последовательно
+	Queue *GenerateQueue
 
 	//
 	repository *repository.Repository
@@ -75,6 +79,8 @@ func NewChatbot(instance string, infr *infrastructure.Container, repository *rep
 
 		Admin: "yuriygr",
 
+		Queue: NewGenerateQueue(),
+
 		// Методы команд
 		globalCommandHandlers: make(map[string]CommandHandler, 0),
 		commandHandlers:       make(map[string]CommandHandler, 0),
@@ -98,7 +104,7 @@ func NewChatbot(instance string, infr *infrastructure.Container, repository *rep
 
 	// Загружаем блаблабла
 	bot.LoadOpenAI()
-	bot.LoadShortMemory(infr.Redis)
+	bot.LoadShortMemory(&infr.Redis)
 	bot.LoadIRC()
 	bot.LoadHelix()
 
@@ -199,14 +205,29 @@ func (b *Chatbot) GetStream(channel string) []helix.Stream {
 
 // Reply - Обертка над IRC функциями Reply, но с добавлением запоминания что сказал
 func (b *Chatbot) Reply(ctx context.Context, msg twitch.PrivateMessage, text string) {
-	fmt.Println(text)
-	b.RememberWhatUserSay(ctx, b.Credentials.UserName, text, openai.ChatMessageRoleAssistant)
+	b.logger.Debug("reply", zap.String("channel", msg.Channel), zap.String("text", text))
+
+	b.RememberWhatUserSay(ctx, models.ChatMessage{
+		Username: b.Credentials.UserName,
+		Message:  text,
+		Role:     openai.ChatMessageRoleAssistant,
+		Time:     time.Now().UTC().Format(time.RFC3339),
+	})
+
 	b.irc.Reply(msg.Channel, msg.ID, text)
 }
 
 // Say - Обертка над IRC функциями Say, но с добавлением запоминания что сказал
 func (b *Chatbot) Say(ctx context.Context, msg twitch.PrivateMessage, text string) {
-	b.RememberWhatUserSay(ctx, b.Credentials.UserName, text, openai.ChatMessageRoleAssistant)
+	b.logger.Debug("say", zap.String("channel", msg.Channel), zap.String("text", text))
+
+	b.RememberWhatUserSay(ctx, models.ChatMessage{
+		Username: b.Credentials.UserName,
+		Message:  text,
+		Role:     openai.ChatMessageRoleAssistant,
+		Time:     time.Now().UTC().Format(time.RFC3339),
+	})
+
 	b.irc.Say(msg.Channel, text)
 }
 

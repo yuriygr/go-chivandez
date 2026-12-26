@@ -5,21 +5,21 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/go-redis/redis/v8"
 	"github.com/yuriygr/go-chivandez/internal/models"
 )
 
 // ChatMemory для хранения сообщений чата в Redis
 type ChatMemory struct {
-	client  *redis.Client
+	client  redis.UniversalClient
 	maxSize int
 	key     string
 }
 
 // NewChatMemory создаёт новый кольцевой буфер
-func NewChatMemory(client *redis.Client, key string, maxSize int) *ChatMemory {
+func NewChatMemory(client *redis.UniversalClient, key string, maxSize int) *ChatMemory {
 	return &ChatMemory{
-		client:  client,
+		client:  *client,
 		maxSize: maxSize,
 		key:     key,
 	}

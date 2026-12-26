@@ -74,7 +74,9 @@ func (b *Chatbot) UnknownCommand(handler CommandHandler) {
 
 // IsIgnoredUser - Проверяет, не в списке игнорируемых ли пользователь
 func (b *Chatbot) IsIgnoredUser(username string) bool {
-	return slices.Contains(b.Settings.IgnoredUsers, username)
+	return slices.ContainsFunc(b.Settings.IgnoredUsers, func(s string) bool {
+		return strings.EqualFold(s, username)
+	})
 }
 
 // IsMention - Проверяет, начинается ли сообщение с упоминания
@@ -85,19 +87,19 @@ func (b *Chatbot) IsMention(message string) bool {
 // IsGlobalCommand - проверяет, является ли текст командой для указанного username
 func (b *Chatbot) IsGlobalCommand(prefix, message string) bool {
 	message = strings.TrimSpace(message)
-	
+
 	if !strings.HasPrefix(message, prefix) {
 		return false
 	}
-	
+
 	// Отрезаем префикс и берём первое слово как команду
 	withoutPrefix := strings.TrimSpace(message[len(prefix):])
 	parts := strings.Fields(withoutPrefix)
-	
+
 	if len(parts) == 0 {
 		return false
 	}
-	
+
 	return true
 }
 
@@ -105,9 +107,9 @@ func (b *Chatbot) IsGlobalCommand(prefix, message string) bool {
 func (b *Chatbot) IsTrigger(message string) bool {
 	msg := strings.ToLower(message)
 	for _, t := range b.Settings.Triggers {
-			if strings.Contains(msg, t) {
-					return true
-			}
+		if strings.Contains(msg, t) {
+			return true
+		}
 	}
 	return false
 }

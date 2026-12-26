@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	"github.com/gempir/go-twitch-irc/v4"
+	"github.com/go-redis/redis/v8"
 	"github.com/nicklaw5/helix"
-	"github.com/redis/go-redis/v9"
 	openai "github.com/sashabaranov/go-openai"
 	"github.com/yuriygr/go-chivandez/internal/utils"
 )
@@ -58,7 +58,7 @@ func (b *Chatbot) LoadOpenAI() {
 }
 
 // LoadShortMemory - Грузим памяти из редиса
-func (b *Chatbot) LoadShortMemory(redis *redis.Client) {
+func (b *Chatbot) LoadShortMemory(redis *redis.UniversalClient) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 

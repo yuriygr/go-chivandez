@@ -39,14 +39,6 @@ func (b *Chatbot) ClearShortMemory(ctx context.Context) bool {
 }
 
 // RememberWhatUserSay - Запоминает что говорил пользователь
-func (b *Chatbot) RememberWhatUserSay(ctx context.Context, username, message, role string) {
-	if b.ShortMemory == nil {
-		return
-	}
-
-	b.ShortMemory.Push(ctx, models.ChatMessage{
-		Username: username,
-		Message:  message,
-		Role:     role,
-	})
+func (b *Chatbot) RememberWhatUserSay(ctx context.Context, msg models.ChatMessage) error {
+	return b.ShortMemory.Push(ctx, msg)
 }

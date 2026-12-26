@@ -1,16 +1,14 @@
-//go:build bot
-
 package main
 
 import (
 	"context"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/gempir/go-twitch-irc/v4"
 	_ "github.com/go-sql-driver/mysql"
@@ -18,77 +16,60 @@ import (
 	"github.com/sashabaranov/go-openai"
 	"github.com/yuriygr/go-chivandez/internal/chatbot"
 	"github.com/yuriygr/go-chivandez/internal/infrastructure"
+	"github.com/yuriygr/go-chivandez/internal/models"
 	"github.com/yuriygr/go-chivandez/internal/repository"
 )
 
 func registerEvents(myBot *chatbot.Chatbot) {
-	// Отслеживаем каждое сообщение
+	// Все сообщения пишем в память как есть, включая триггеры и меншены —
+	// хронология не трогается, модель видит чат целиком
 	myBot.MessagesEvent(func(msg twitch.PrivateMessage) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 
-		// Запоминаем что говорит пользователь
-		myBot.RememberWhatUserSay(ctx, msg.User.Name, msg.Message, openai.ChatMessageRoleUser)
+		myBot.RememberWhatUserSay(ctx, models.ChatMessage{
+			Username: msg.User.Name,
+			Message:  msg.Message,
+			Role:     openai.ChatMessageRoleUser,
+			Time:     time.Now().UTC().Format(time.RFC3339),
+		})
 	})
 
-	// Когда человек упоминает бота
-	myBot.MentionEvent(func(msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
+	// Меншены и триггеры идут в одну очередь.
+	// Триггерное сообщение сохраняется в запросе и передаётся в GenerateMessage отдельно —
+	// актуальная история берётся прямо перед генерацией уже внутри воркера.
+	enqueue := func(msg twitch.PrivateMessage) {
+		myBot.Queue.Push(chatbot.GenerateRequest{
+			Trigger: models.ChatMessage{
+				Username: msg.User.Name,
+				Message:  msg.Message,
+				Role:     openai.ChatMessageRoleUser,
+				Time:     time.Now().UTC().Format(time.RFC3339),
+			},
+			Msg: msg,
+		})
+	}
 
-		messages, err := myBot.ShortMemory.GetAll(ctx)
-		if err != nil {
-			fmt.Println(err)
-		}
-
-		response, err := myBot.GenerateMessage(ctx, messages)
-		if err != nil {
-			myBot.Reply(ctx, msg, err.Error())
-			return
-		}
-
-		if response == "" {
-			myBot.Reply(ctx, msg, "Ничего в голову не приходит, сорян Starege")
-			return
-		}
-
-		if utf8.RuneCountInString(response) > 345 {
-			myBot.Reply(ctx, msg, fmt.Sprintf("Я много что могу сказать (примерно %d символов), но Твитч против, давай еще раз спроси меня об этой херне", utf8.RuneCountInString(response)))
-			return
-		}
-
-		myBot.Reply(ctx, msg, response)
-	})
-
-	// Триггеры
+	myBot.MentionEvent(enqueue)
 	myBot.TriggerEvent(func(msg twitch.PrivateMessage) {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-
-		messages, err := myBot.ShortMemory.GetAll(ctx)
-		if err != nil {
-			fmt.Println(err)
+		if rand.Float64() < myBot.Settings.TriggerChance {
+			enqueue(msg)
 		}
-
-		response, err := myBot.GenerateMessage(ctx, messages)
-		if err != nil {
-			myBot.Reply(ctx, msg, err.Error())
-			return
-		}
-
-		if response == "" {
-			return
-		}
-
-		if utf8.RuneCountInString(response) > 345 {
-			return
-		}
-
-		myBot.Reply(ctx, msg, response)
 	})
 }
 
 func registerCommands(myBot *chatbot.Chatbot) {
+	// Список доступных команд
+	myBot.AddCommand([]string{"команды"}, func(cmd chatbot.Command, msg twitch.PrivateMessage) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+
+		if (msg.User.Name == myBot.Admin) || chatbot.IsModerator(msg.User) {
+			myBot.Reply(ctx, msg, myBot.GetCommands(", "))
+			return
+		}
+	})
+
 	// Команда контекста
 	myBot.AddCommand([]string{"контекст"}, func(cmd chatbot.Command, msg twitch.PrivateMessage) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -104,7 +85,19 @@ func registerCommands(myBot *chatbot.Chatbot) {
 			}
 		}
 
+		// Для остальных
 		myBot.Reply(ctx, msg, fmt.Sprintf("Кол-во сообщений в контексте: %d", myBot.ShortMemorySize(ctx)))
+	})
+
+	// Возвращает UUID инстанса
+	myBot.AddCommand([]string{"инстанс"}, func(cmd chatbot.Command, msg twitch.PrivateMessage) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+
+		if (msg.User.Name == myBot.Admin) || chatbot.IsModerator(msg.User) {
+			myBot.Reply(ctx, msg, myBot.Settings.UUID)
+			return
+		}
 	})
 
 	// Команда переклички
@@ -114,7 +107,6 @@ func registerCommands(myBot *chatbot.Chatbot) {
 
 		myBot.Reply(ctx, msg, "Я не бот")
 	})
-
 }
 
 func main() {
@@ -125,10 +117,8 @@ func main() {
 	infr, err := infrastructure.NewContainer()
 	if err != nil {
 		panic(err)
-		return
 	}
 	defer infr.Close()
-
 	repository := repository.NewRepository(infr.Storage)
 
 	// Собираем Чатбота
@@ -137,6 +127,10 @@ func main() {
 	registerEvents(myBot)
 	registerCommands(myBot)
 
+	// Запускаем воркер очереди генерации
+	go myBot.StartQueue(ctx)
+
+	// Запускаем Чатбота
 	go myBot.Start(ctx)
 
 	// Ждём сигнала завершения
@@ -144,7 +138,6 @@ func main() {
 
 	// Graceful shutdown
 	log.Println("Shutting down...")
-	//myBot.GracefulShutdown(15 * time.Second)
 
 	log.Println("Bot stopped")
 }

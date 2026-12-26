@@ -1,0 +1,25 @@
+[Unit]
+Description=Chivandez instance (%i)
+After=network-online.target
+Wants=network-online.target
+Requires=mariadb.service
+After=mariadb.service
+
+[Service]
+Type=simple
+Environment="GORKI_PATH=/opt/chivandez/"
+Environment="instance=%i"
+WorkingDirectory=/opt/chivandez
+ExecStart=/opt/chivandez/bot
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStop=/bin/kill -TERM $MAINPID
+Restart=always
+RestartSec=10s
+
+# Логи в journald
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=chivandez/%i
+
+[Install]
+WantedBy=multi-user.target

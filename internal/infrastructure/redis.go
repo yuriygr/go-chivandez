@@ -1,14 +1,36 @@
 package infrastructure
 
 import (
+	"context"
 	"fmt"
+	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/go-redis/redis/v8"
 )
 
-// NewRedis - Создаем экземпляр хранилища
-func NewRedis(config *ConfigRedis) *redis.Client {
-	return redis.NewClient(&redis.Options{
-		Addr: fmt.Sprintf("%s:%s", config.Host, config.Port),
+// ConfigRedis -
+type ConfigRedis struct {
+	Addrs []string
+	Pass  string
+
+	Host, Port string
+	Network    string
+	Size       int
+}
+
+// NewRedis -
+func NewRedis(config *Config) (redis.UniversalClient, error) {
+	client := redis.NewUniversalClient(&redis.UniversalOptions{
+		Addrs:    config.Redis.Addrs,
+		Password: config.Redis.Pass,
 	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	if err := client.Ping(ctx).Err(); err != nil {
+		return nil, fmt.Errorf("redis ping: %w", err)
+	}
+
+	return client, nil
 }
